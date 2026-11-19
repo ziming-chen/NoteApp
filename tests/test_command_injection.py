@@ -8,11 +8,15 @@ command. These tests drive the real /admin/ping route with an admin session.
 
 def login_admin(client):
     with client.session_transaction() as session:
-        session.update(user_id=1, username="admin", role="admin")
+        session.update(
+            user_id=1, username="admin", role="admin", csrf="test-csrf-token"
+        )
 
 
 def ping(client, host):
-    response = client.post("/admin/ping", data={"host": host})
+    response = client.post(
+        "/admin/ping", data={"host": host, "csrf_token": "test-csrf-token"}
+    )
     assert response.status_code == 200
     return response.text
 

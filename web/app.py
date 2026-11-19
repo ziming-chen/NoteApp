@@ -48,6 +48,46 @@ app = Flask(__name__)
 app.secret_key = SECRET_KEY
 MAX_VERIFY_UPLOAD = 8 * 1024 * 1024
 app.config["MAX_CONTENT_LENGTH"] = MAX_VERIFY_UPLOAD
+
+# --- CSRF protection (flaw #11) ----------------------------------------------
+# A session cookie proves *who* the browser belongs to. It says nothing about
+# whether that person meant to send this request, and the browser attaches it to
+# requests another site asked for. So every state-changing POST must also carry a
+# secret that only this app's own pages print.
+# SameSite=Lax is defence in depth, not the fix: localhost:9000 and localhost:8080
+# are the same *site* (ports do not count), so a form on another port still ships
+# the cookie.
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+
+
+def csrf_token():
+    """One random secret per session; our own forms print it, other sites cannot."""
+    if "csrf" not in session:
+        session["csrf"] = secrets.token_urlsafe(32)
+    return session["csrf"]
+
+
+app.jinja_env.globals["csrf_token"] = csrf_token
+
+
+@app.before_request
+def check_csrf():
+    """Refuse a state-changing POST that cannot show the session's token."""
+    # Logging in cannot carry a token yet. /verify-export already enforces its own
+    # per-session token since the Class 4 upload check (see verify_export()).
+    if request.method != "POST" or request.endpoint in ("login", "verify_export"):
+        return None
+    # Not signed in: the route itself redirects to the login page.
+    if "user_id" not in session:
+        return None
+    expected = session.get("csrf")
+    sent = request.form.get("csrf_token", "")
+    # `not expected` is required: without it, "" would equal "" and a session with
+    # no token yet would accept a forged request. Fail closed.
+    if not expected or not hmac.compare_digest(sent, expected):
+        abort(400, "CSRF token missing or wrong")
+    return None
+
 comment_cipher = CommentCipher.from_key_file(
     os.environ.get("NOTESAPP_COMMENT_KEY_FILE", "/run/secrets/comment_key")
 )

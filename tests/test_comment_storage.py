@@ -81,7 +81,10 @@ def test_unknown_migration_version_rejected(database):
 def login(client, role):
     with client.session_transaction() as session:
         session.update(
-            user_id=1 if role == "student" else 2, role=role, username="test"
+            user_id=1 if role == "student" else 2,
+            role=role,
+            username="test",
+            csrf="test-csrf-token",
         )
 
 
@@ -113,7 +116,13 @@ def test_create_update_never_store_plaintext_and_use_fresh_nonce(web_app, databa
     assert (
         client.post(
             "/grades",
-            data={"student_id": "1", "class_id": "1", "grade": "18", "comment": text},
+            data={
+                "student_id": "1",
+                "class_id": "1",
+                "grade": "18",
+                "comment": text,
+                "csrf_token": "test-csrf-token",
+            },
         ).status_code
         == 302
     )
@@ -121,7 +130,12 @@ def test_create_update_never_store_plaintext_and_use_fresh_nonce(web_app, databa
     note_id = stored["id"]
     assert stored["comment"] != text
     assert client.get(f"/api/notes/{note_id}").json["comment"] == text
-    update = {"note_id": str(note_id), "grade": "19", "comment": text}
+    update = {
+        "note_id": str(note_id),
+        "grade": "19",
+        "comment": text,
+        "csrf_token": "test-csrf-token",
+    }
     assert client.post("/grades", data=update).status_code == 302
     assert rows(database)[-1]["comment"] != stored["comment"]
     assert client.get(f"/api/notes/{note_id}").json["comment"] == text
@@ -151,7 +165,10 @@ def test_invalid_note_id_does_not_write(web_app, database):
     client = web_app.app.test_client()
     login(client, "teacher")
     assert (
-        client.post("/grades", data={"note_id": "bad", "comment": "text"}).status_code
+        client.post(
+            "/grades",
+            data={"note_id": "bad", "comment": "text", "csrf_token": "test-csrf-token"},
+        ).status_code
         == 400
     )
     assert rows(database) == before

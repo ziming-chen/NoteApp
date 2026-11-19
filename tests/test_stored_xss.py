@@ -17,14 +17,22 @@ NORMAL_AS_TEXT = "score &lt; 10 on part 1 &amp; 2, see me"
 def login(client, role):
     with client.session_transaction() as session:
         session.update(
-            user_id=1 if role == "student" else 2, role=role, username="test"
+            user_id=1 if role == "student" else 2,
+            role=role,
+            username="test",
+            csrf="test-csrf-token",
         )
 
 
 def store_comment(client, comment, note_id="1"):
     response = client.post(
         "/grades",
-        data={"note_id": note_id, "grade": "16.2", "comment": comment},
+        data={
+            "note_id": note_id,
+            "grade": "16.2",
+            "comment": comment,
+            "csrf_token": "test-csrf-token",
+        },
     )
     assert response.status_code == 302
 
