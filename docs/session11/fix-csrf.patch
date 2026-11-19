@@ -1,0 +1,313 @@
+diff --git a/tests/test_command_injection.py b/tests/test_command_injection.py
+index 6f9b60a..2b03c7e 100644
+--- a/tests/test_command_injection.py
++++ b/tests/test_command_injection.py
+@@ -8,11 +8,15 @@ command. These tests drive the real /admin/ping route with an admin session.
+ 
+ def login_admin(client):
+     with client.session_transaction() as session:
+-        session.update(user_id=1, username="admin", role="admin")
++        session.update(
++            user_id=1, username="admin", role="admin", csrf="test-csrf-token"
++        )
+ 
+ 
+ def ping(client, host):
+-    response = client.post("/admin/ping", data={"host": host})
++    response = client.post(
++        "/admin/ping", data={"host": host, "csrf_token": "test-csrf-token"}
++    )
+     assert response.status_code == 200
+     return response.text
+ 
+diff --git a/tests/test_comment_storage.py b/tests/test_comment_storage.py
+index 9cc28e9..0581fd7 100644
+--- a/tests/test_comment_storage.py
++++ b/tests/test_comment_storage.py
+@@ -81,7 +81,10 @@ def test_unknown_migration_version_rejected(database):
+ def login(client, role):
+     with client.session_transaction() as session:
+         session.update(
+-            user_id=1 if role == "student" else 2, role=role, username="test"
++            user_id=1 if role == "student" else 2,
++            role=role,
++            username="test",
++            csrf="test-csrf-token",
+         )
+ 
+ 
+@@ -113,7 +116,13 @@ def test_create_update_never_store_plaintext_and_use_fresh_nonce(web_app, databa
+     assert (
+         client.post(
+             "/grades",
+-            data={"student_id": "1", "class_id": "1", "grade": "18", "comment": text},
++            data={
++                "student_id": "1",
++                "class_id": "1",
++                "grade": "18",
++                "comment": text,
++                "csrf_token": "test-csrf-token",
++            },
+         ).status_code
+         == 302
+     )
+@@ -121,7 +130,12 @@ def test_create_update_never_store_plaintext_and_use_fresh_nonce(web_app, databa
+     note_id = stored["id"]
+     assert stored["comment"] != text
+     assert client.get(f"/api/notes/{note_id}").json["comment"] == text
+-    update = {"note_id": str(note_id), "grade": "19", "comment": text}
++    update = {
++        "note_id": str(note_id),
++        "grade": "19",
++        "comment": text,
++        "csrf_token": "test-csrf-token",
++    }
+     assert client.post("/grades", data=update).status_code == 302
+     assert rows(database)[-1]["comment"] != stored["comment"]
+     assert client.get(f"/api/notes/{note_id}").json["comment"] == text
+@@ -151,7 +165,10 @@ def test_invalid_note_id_does_not_write(web_app, database):
+     client = web_app.app.test_client()
+     login(client, "teacher")
+     assert (
+-        client.post("/grades", data={"note_id": "bad", "comment": "text"}).status_code
++        client.post(
++            "/grades",
++            data={"note_id": "bad", "comment": "text", "csrf_token": "test-csrf-token"},
++        ).status_code
+         == 400
+     )
+     assert rows(database) == before
+diff --git a/tests/test_csrf.py b/tests/test_csrf.py
+new file mode 100644
+index 0000000..382516e
+--- /dev/null
++++ b/tests/test_csrf.py
+@@ -0,0 +1,108 @@
++"""Class 11: a valid cookie is not proof of intent.
++
++Flaw #11: `/grades` accepted a session cookie as the only credential, so a page on
++another origin could make the browser send the request. The fix adds one secret per
++session, printed by NotesApp's own forms and checked on every state-changing POST.
++"""
++
++from pathlib import Path
++
++TOKEN = "session-secret-token"
++
++
++def login(client, role="teacher", with_token=True):
++    with client.session_transaction() as session:
++        session.update(
++            user_id=1 if role == "admin" else 2,
++            username="test",
++            role=role,
++        )
++        if with_token:
++            session["csrf"] = TOKEN
++
++
++def grade_form(token=None, note_id="1"):
++    data = {"note_id": note_id, "grade": "16.2", "comment": "changed"}
++    if token is not None:
++        data["csrf_token"] = token
++    return data
++
++
++def test_teacher_form_prints_the_session_token(web_app):
++    client = web_app.app.test_client()
++    login(client)
++    page = client.get("/teacher").text
++    assert f'name="csrf_token" value="{TOKEN}"' in page
++
++
++def test_every_admin_form_prints_the_session_token(web_app):
++    client = web_app.app.test_client()
++    login(client, role="admin")
++    page = client.get("/admin").text
++    forms = page.count('<form method="post"')
++    # one delete form per user row, plus "add user" and "ping"
++    assert forms >= 2
++    assert page.count('name="csrf_token"') == forms
++    assert page.count(f'value="{TOKEN}"') == forms
++
++
++def test_forged_grade_post_without_a_token_is_refused(web_app, database):
++    with database() as conn, conn.cursor() as cur:
++        cur.execute("SELECT grade FROM notes WHERE id = 1")
++        before = cur.fetchone()["grade"]
++    client = web_app.app.test_client()
++    login(client)
++    assert client.post("/grades", data=grade_form()).status_code == 400
++    with database() as conn, conn.cursor() as cur:
++        cur.execute("SELECT grade FROM notes WHERE id = 1")
++        assert cur.fetchone()["grade"] == before
++
++
++def test_wrong_token_is_refused(web_app):
++    client = web_app.app.test_client()
++    login(client)
++    assert client.post("/grades", data=grade_form("wrong-token")).status_code == 400
++
++
++def test_correct_token_saves_the_grade(web_app):
++    client = web_app.app.test_client()
++    login(client)
++    assert client.post("/grades", data=grade_form(TOKEN)).status_code == 302
++
++
++def test_session_without_a_token_cannot_pass_with_an_empty_field(web_app):
++    """Fail closed: "" would equal "" if the check forgot `not expected`."""
++    client = web_app.app.test_client()
++    login(client, with_token=False)
++    assert client.post("/grades", data=grade_form("")).status_code == 400
++
++
++def test_admin_endpoints_need_the_token_too(web_app):
++    client = web_app.app.test_client()
++    login(client, role="admin")
++    assert client.post("/admin/ping", data={"host": "127.0.0.1"}).status_code == 400
++    assert client.post("/admin/ping", data={"host": "127.0.0.1", "csrf_token": TOKEN}).status_code == 200
++    assert client.post("/admin/users", data={"action": "create"}).status_code == 400
++
++
++def test_login_is_exempt_and_anonymous_posts_still_redirect(web_app):
++    client = web_app.app.test_client()
++    assert (
++        client.post(
++            "/login", data={"username": "student.test", "password": "demo"}
++        ).status_code
++        == 302
++    )
++    anonymous = web_app.app.test_client()
++    assert anonymous.post("/grades", data=grade_form()).status_code == 302
++
++
++def test_every_post_form_but_login_carries_a_token(web_app):
++    """Guard the fix: a new form without the hidden field fails this test."""
++    for directory in web_app.app.jinja_loader.searchpath:
++        for path in Path(directory).glob("*.html"):
++            for chunk in path.read_text(encoding="utf-8").split("<form")[1:]:
++                form, _, _ = chunk.partition("</form>")
++                if 'method="post"' not in form or "url_for('login')" in form:
++                    continue
++                assert 'name="csrf_token"' in form, f"{path.name} has a POST form without a token"
+diff --git a/tests/test_stored_xss.py b/tests/test_stored_xss.py
+index 9f01a60..889ee28 100644
+--- a/tests/test_stored_xss.py
++++ b/tests/test_stored_xss.py
+@@ -17,14 +17,22 @@ NORMAL_AS_TEXT = "score &lt; 10 on part 1 &amp; 2, see me"
+ def login(client, role):
+     with client.session_transaction() as session:
+         session.update(
+-            user_id=1 if role == "student" else 2, role=role, username="test"
++            user_id=1 if role == "student" else 2,
++            role=role,
++            username="test",
++            csrf="test-csrf-token",
+         )
+ 
+ 
+ def store_comment(client, comment, note_id="1"):
+     response = client.post(
+         "/grades",
+-        data={"note_id": note_id, "grade": "16.2", "comment": comment},
++        data={
++            "note_id": note_id,
++            "grade": "16.2",
++            "comment": comment,
++            "csrf_token": "test-csrf-token",
++        },
+     )
+     assert response.status_code == 302
+ 
+diff --git a/web/app.py b/web/app.py
+index 49c020e..d75e5b9 100644
+--- a/web/app.py
++++ b/web/app.py
+@@ -48,6 +48,46 @@ app = Flask(__name__)
+ app.secret_key = SECRET_KEY
+ MAX_VERIFY_UPLOAD = 8 * 1024 * 1024
+ app.config["MAX_CONTENT_LENGTH"] = MAX_VERIFY_UPLOAD
++
++# --- CSRF protection (flaw #11) ----------------------------------------------
++# A session cookie proves *who* the browser belongs to. It says nothing about
++# whether that person meant to send this request, and the browser attaches it to
++# requests another site asked for. So every state-changing POST must also carry a
++# secret that only this app's own pages print.
++# SameSite=Lax is defence in depth, not the fix: localhost:9000 and localhost:8080
++# are the same *site* (ports do not count), so a form on another port still ships
++# the cookie.
++app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
++
++
++def csrf_token():
++    """One random secret per session; our own forms print it, other sites cannot."""
++    if "csrf" not in session:
++        session["csrf"] = secrets.token_urlsafe(32)
++    return session["csrf"]
++
++
++app.jinja_env.globals["csrf_token"] = csrf_token
++
++
++@app.before_request
++def check_csrf():
++    """Refuse a state-changing POST that cannot show the session's token."""
++    # Logging in cannot carry a token yet. /verify-export already enforces its own
++    # per-session token since the Class 4 upload check (see verify_export()).
++    if request.method != "POST" or request.endpoint in ("login", "verify_export"):
++        return None
++    # Not signed in: the route itself redirects to the login page.
++    if "user_id" not in session:
++        return None
++    expected = session.get("csrf")
++    sent = request.form.get("csrf_token", "")
++    # `not expected` is required: without it, "" would equal "" and a session with
++    # no token yet would accept a forged request. Fail closed.
++    if not expected or not hmac.compare_digest(sent, expected):
++        abort(400, "CSRF token missing or wrong")
++    return None
++
+ comment_cipher = CommentCipher.from_key_file(
+     os.environ.get("NOTESAPP_COMMENT_KEY_FILE", "/run/secrets/comment_key")
+ )
+diff --git a/web/templates/admin.html b/web/templates/admin.html
+index dba0db2..a83f6ee 100644
+--- a/web/templates/admin.html
++++ b/web/templates/admin.html
+@@ -12,6 +12,7 @@
+         <td><span class="badge badge-{{ u.role }}">{{ u.role }}</span></td>
+         <td>
+           <form method="post" action="{{ url_for('admin_users') }}" class="inline">
++            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+             <input type="hidden" name="action" value="delete">
+             <input type="hidden" name="user_id" value="{{ u.id }}">
+             <button type="submit" class="small danger">delete</button>
+@@ -24,6 +25,7 @@
+ 
+   <h2>Add user</h2>
+   <form method="post" action="{{ url_for('admin_users') }}" class="row">
++    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+     <input type="hidden" name="action" value="create">
+     <input type="text" name="username" placeholder="username">
+     <input type="text" name="password" placeholder="password">
+@@ -47,6 +49,7 @@
+   <h2>Test the server</h2>
+   <p>Check that a host is reachable from the server.</p>
+   <form method="post" action="{{ url_for('admin_ping') }}" class="row">
++    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+     <input type="text" name="host" placeholder="e.g. 127.0.0.1">
+     <button type="submit">Ping</button>
+   </form>
+diff --git a/web/templates/teacher.html b/web/templates/teacher.html
+index 3ec9a7c..c4eed99 100644
+--- a/web/templates/teacher.html
++++ b/web/templates/teacher.html
+@@ -16,6 +16,7 @@
+ <div class="card">
+   <h2>Add / update a grade</h2>
+   <form method="post" action="{{ url_for('grades') }}">
++    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+     <label>Note id (leave empty to create)
+       <input type="text" name="note_id">
+     </label>

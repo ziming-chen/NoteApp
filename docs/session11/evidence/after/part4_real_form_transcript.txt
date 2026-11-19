@@ -1,0 +1,17 @@
+﻿# Part 4 - the real form still saves
+# A real teacher loads the page first (which prints the session token), then submits.
+#   curl -b teacher.jar -c teacher.jar http://127.0.0.1:8080/teacher
+#   token = value of the first hidden csrf_token field
+token: aE5PI9M3cOnHTzRuae0XdNDsAirK15jW5TSUIDQRUsk
+#   curl -b teacher.jar --data-urlencode note_id=10 --data-urlencode grade=9.1 \
+#        --data-urlencode "comment=Very strong final exam." \
+#        --data-urlencode "csrf_token=aE5PI9M3cOnHTzRuae0XdNDsAirK15jW5TSUIDQRUsk" http://127.0.0.1:8080/grades
+real form: HTTP 302   (302 = saved)
+# eve reads her dashboard
+eve login: HTTP 302 ; note 10 grade now: 9.1
+
+# Admin forms:
+admin login: HTTP 302 ; csrf_token fields rendered on /admin: 37
+admin ping, no token:      HTTP 400   (400 = refused)
+admin ping, with token:    HTTP 200          (200 = page re-rendered)
+admin add user (csrf_demo): HTTP 302 ; delete it again: HTTP 302 ; users count: 35

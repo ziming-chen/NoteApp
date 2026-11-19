@@ -1,0 +1,32 @@
+{
+  "mode": "blocked",
+  "app": "http://localhost:8080",
+  "attacker_origin": "http://localhost:9000",
+  "executable": "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  "browser_version": "157.0.8103.79",
+  "grade_before": {
+    "id": "10",
+    "student": "eve",
+    "grade": "9.1",
+    "comment": "Very strong final exam."
+  },
+  "signed_in_as": "prof.turing TEACHER",
+  "final_url": "http://localhost:8080/grades",
+  "forged_responses": [
+    {
+      "url": "http://localhost:8080/grades",
+      "status": 400
+    }
+  ],
+  "page_title": "400 Bad Request",
+  "body_excerpt": "Bad Request\n\nCSRF token missing or wrong",
+  "landing_screenshot": "D:\\AAAdile\\Work\\Cybersecurity\\Assignments\\Session11\\Lab\\evidence\\after\\csrf-blocked-landing.png",
+  "grade_after": {
+    "id": "10",
+    "student": "eve",
+    "grade": "9.1",
+    "comment": "Very strong final exam."
+  },
+  "grade_table_screenshot": "D:\\AAAdile\\Work\\Cybersecurity\\Assignments\\Session11\\Lab\\evidence\\after\\csrf-blocked-grades.png",
+  "passed": true
+}

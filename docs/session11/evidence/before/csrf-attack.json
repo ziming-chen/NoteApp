@@ -1,0 +1,32 @@
+{
+  "mode": "attack",
+  "app": "http://localhost:8080",
+  "attacker_origin": "http://localhost:9000",
+  "executable": "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  "browser_version": "157.0.8103.79",
+  "grade_before": {
+    "id": "10",
+    "student": "eve",
+    "grade": "20.0",
+    "comment": "Perfect work."
+  },
+  "signed_in_as": "prof.turing TEACHER",
+  "final_url": "http://localhost:8080/teacher",
+  "forged_responses": [
+    {
+      "url": "http://localhost:8080/grades",
+      "status": 302
+    }
+  ],
+  "page_title": "NotesApp",
+  "body_excerpt": "NotesApp\nprof.turing TEACHER\nLog out\nClasses\n\nExport all grades · Verify an exported CSV\n\nComputer Science export CSV\nHistory export CSV\nMathematics export CSV\nPhysics export CSV\nAdd / update a grade\nNote id (leave empty to create) \nStudent \nalice\nbob\ncarol\ndave\nemma\neve\nfrank\ngrace\nheidi\nivan\njudy\nliam\nlucas\nmallory\nmia\nniaj\nnoah\nnora\nolivia\npeggy\nquentin\nrupert\nsybil\ntrent\nursula\nvictor\nwendy\nxa",
+  "landing_screenshot": "D:\\AAAdile\\Work\\Cybersecurity\\Assignments\\Session11\\Lab\\evidence\\before\\csrf-attack-landing.png",
+  "grade_after": {
+    "id": "10",
+    "student": "eve",
+    "grade": "19.5",
+    "comment": "Changed by Eve's page."
+  },
+  "grade_table_screenshot": "D:\\AAAdile\\Work\\Cybersecurity\\Assignments\\Session11\\Lab\\evidence\\before\\csrf-attack-grades.png",
+  "passed": true
+}

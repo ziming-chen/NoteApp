@@ -1,0 +1,26 @@
+CSRF FIX — NotesApp flaw #11 closed
+
+  Break:  logged in as prof.turing, opened http://localhost:9000/prize.html
+          note 10 became -> 19.5, "Changed by Eve's page."
+          (the same POST with only the cookie, Origin: http://evil.example,
+          also returned 302 — the server never asked where it came from)
+
+  Fix:    per-session token (secrets.token_urlsafe), checked on every POST,
+          hidden csrf_token field in teacher.html (1 form) + admin.html (3 forms)
+
+  Closed: same page now -> 400 Bad Request, "CSRF token missing or wrong";
+          note 10 unchanged at 9.1
+
+  Real use still works: teacher saves a grade [x]  admin adds a user [x]  admin ping [x]
+
+  Detail: the teacher's browser sent the request; Eve never saw the cookie. The
+          token works because another site can send requests to NotesApp but can
+          never read its responses (same-origin policy), so it cannot learn the stamp.
+  Extras: /verify-export keeps the per-session token it already had since Class 4;
+          in the live app the teacher page printed 1 token field and /admin printed
+          37 (35 users -> 35 delete forms, plus "add user" and "ping").
+  Tests:  115 passed (9 new in tests/test_csrf.py; three older suites updated to
+          send the token like a browser).
+  Data:   users 35 (a temporary user was created and deleted again), notes 60,
+          note 10 back to 9.1 "Very strong final exam.".
+  Commit: see README (fix and docs commits are listed there).

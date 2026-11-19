@@ -1,0 +1,106 @@
+{
+  "lab": "Class 11 - CSRF (Requests you never meant to send)",
+  "app": "NotesApp clone, HTTP on 127.0.0.1:8080; attacker page on localhost:9000",
+  "date": "2026-11-19",
+  "author": "Chen Ziming (CHU 2023905333)",
+  "mode": "solo (individual execution)",
+  "source": {
+    "lab_page": "https://kristenpire.github.io/epita-security-labs/class11/csrf/",
+    "patch": "fix-csrf.patch",
+    "commit": "see Commits in README.md"
+  },
+  "flaw_11_csrf": {
+    "location": [
+      "web/app.py grades()",
+      "web/app.py admin_ping()",
+      "web/app.py admin_users()",
+      "web/templates/teacher.html",
+      "web/templates/admin.html"
+    ],
+    "victim": "prof.turing (teacher session in the victim's browser)",
+    "target": "note 10 - eve, Mathematics, seed grade 9.1",
+    "payload": "an HTML page on localhost:9000 with a hidden form that posts note_id=10, grade=19.5, comment=Changed by Eve's page.",
+    "before_fix": {
+      "curl_cookie_only": {
+        "teacher_login": 302,
+        "forged_post_with_origin_evil_example": 302,
+        "eve_dashboard_grade_cell": "<td>20.0</td>",
+        "eve_dashboard_comment_cell": "<td>Perfect work.</td>"
+      },
+      "browser_victim_only_opened_the_page": {
+        "engine": "Chrome 157.0.8103.79, headless, driven by Playwright 1.62.1",
+        "signed_in_as": "prof.turing TEACHER",
+        "request_sent_by_the_browser": { "url": "http://localhost:8080/grades", "status": 302 },
+        "grade_before": { "grade": "20.0", "comment": "Perfect work." },
+        "grade_after": { "grade": "19.5", "comment": "Changed by Eve's page." },
+        "final_url": "http://localhost:8080/teacher"
+      }
+    },
+    "fix": "Per-session token (secrets.token_urlsafe(32)) exposed to templates as csrf_token(), printed as a hidden field by every POST form, and checked in a before_request hook on every state-changing POST (login and verify_export excepted). SESSION_COOKIE_SAMESITE set to Lax as defence in depth only.",
+    "after_fix": {
+      "forged_replay": {
+        "no_token": 400,
+        "wrong_token": 400
+      },
+      "real_teacher_form": {
+        "token_source": "hidden field on GET /teacher (43 characters, value not recorded)",
+        "submit": 302,
+        "grade_after": "9.1",
+        "comment_after": "Very strong final exam."
+      },
+      "admin_forms": {
+        "token_fields_on_/admin": 37,
+        "ping_without_token": 400,
+        "ping_with_token": 200,
+        "create_user": 302,
+        "delete_user": 302,
+        "users_after": 35
+      },
+      "browser_blocked": {
+        "forged_response_status": 400,
+        "page_title": "400 Bad Request",
+        "body": "Bad Request / CSRF token missing or wrong",
+        "grade_unchanged": true
+      },
+      "browser_real_form": {
+        "token_field_present": 1,
+        "submit": 302,
+        "grade_after": "9.1"
+      }
+    },
+    "why_the_attacker_cannot_copy_the_token": "The token is in NotesApp's HTML. The attacker origin may send requests to NotesApp but cannot read its responses (same-origin policy), so it can only fire blind requests.",
+    "defence_in_depth_note": "localhost:9000 and localhost:8080 are different origins but the same site, so SameSite=Lax does not stop this POST; the token is the protection, SameSite is a seatbelt."
+  },
+  "deviations_from_the_lab": [
+    "verify_export is exempt from the global check because that route has enforced its own per-session token since the Class 4 upload feature; it still refuses a tokenless upload with 400.",
+    "Anonymous POSTs skip the check, so an unauthenticated request still redirects to /login (302) instead of 400; authenticated POSTs are always checked.",
+    "admin.html renders one delete form per user row (35 in seed data), so the page carries 37 token fields, not the static 'three admin forms' the lab mentions. The test suite asserts that every POST form carries the field rather than a fixed count."
+  ],
+  "tests": {
+    "command": "python -m pytest -q --cov=web --cov-report=term-missing (project container, repository mounted at /work, TEST_DB_HOST=db)",
+    "result": "115 passed",
+    "new": "tests/test_csrf.py - teacher/admin pages print the session token; forged POST without a token and with a wrong token are 400; a session with no token cannot pass with an empty field; admin endpoints need the token; login is exempt and anonymous POSTs still redirect; a guard test fails if any POST form in any template stops carrying a token",
+    "updated": "tests/test_comment_storage.py, tests/test_stored_xss.py, tests/test_command_injection.py now send the token the way a browser does (the check runs, it is not bypassed)",
+    "coverage": {
+      "web/app.py": "87%",
+      "web/comment_crypto.py": "100%",
+      "web/comment_migration.py": "100%",
+      "web/export_hmac.py": "100%",
+      "web/password_storage.py": "100%",
+      "total": "90%"
+    }
+  },
+  "data_integrity": {
+    "row_counts": { "users": 35, "classes": 4, "enrollments": 60, "notes": 60 },
+    "note_10": "still eve's (student_id 10), grade restored to 9.1, comment still aesgcm:v1: ciphertext",
+    "temporary_user": "csrf_demo (id 36) created through the fixed admin form and deleted again; 0 rows remain",
+    "note": "The demonstration changed one grade and restored it; no other rows were written."
+  },
+  "residual_risks": [
+    "XSS would defeat this fix: a script running on the app origin can read the hidden token and post with it. Class 10's flaw had to be closed first, and both are needed.",
+    "Login CSRF is not addressed: the login form is exempt from the check, so an attacker can still log a victim into an attacker-controlled account.",
+    "One token per session, not per request: no rotation on login and no binding to a form or action.",
+    "Only form bodies are checked (request.form); a future JSON API would need its own token transport.",
+    "SameSite behaviour differs across browsers; it is not relied on here."
+  ]
+}

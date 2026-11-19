@@ -1,0 +1,29 @@
+﻿docker.exe :  Container noteapp-web-run-e40ac0580d51 Creating 
+所在位置 行:5 字符: 8
++ $out = & docker compose -f docker-compose.yml -f compose.windows.yml  ...
++        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ( Container note...80d51 Creating :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ Container noteapp-web-run-e40ac0580d51 Created 
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system pack
+age manager. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv
+
+[notice] A new release of pip is available: 24.0 -> 26.3
+[notice] To update, run: pip install --upgrade pip
+........................................................................ [ 62%]
+...........................................                              [100%]
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.11.18-final-0 _______________
+
+Name                       Stmts   Miss  Cover   Missing
+--------------------------------------------------------
+web/app.py                   354     45    87%   44, 106-107, 112-117, 181-182, 209-217, 238-241, 358, 444, 468, 474, 500-501, 527-542, 547-552, 556-558
+web/comment_crypto.py         40      0   100%
+web/comment_migration.py      27      0   100%
+web/export_hmac.py            32      0   100%
+web/password_storage.py       13      0   100%
+--------------------------------------------------------
+TOTAL                        466     45    90%
+115 passed in 20.02s
+

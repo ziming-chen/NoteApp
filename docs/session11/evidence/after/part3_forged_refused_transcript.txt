@@ -1,0 +1,8 @@
+﻿# Part 3 - the same forged request is now refused
+# Fresh teacher login (a new session has no token until a page prints one).
+#   curl -b teacher.jar -H "Origin: http://evil.example" \
+#        --data-urlencode note_id=10 --data-urlencode grade=20 \
+#        --data-urlencode "comment=Perfect work." http://127.0.0.1:8080/grades
+teacher login: HTTP 302
+forged request, no token:    HTTP 400    (400 = refused, nothing written)
+forged request, wrong token: HTTP 400     (400 = refused)
