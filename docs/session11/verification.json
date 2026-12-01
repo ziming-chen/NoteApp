@@ -36,7 +36,7 @@
         "final_url": "http://localhost:8080/teacher"
       }
     },
-    "fix": "Per-session token (secrets.token_urlsafe(32)) exposed to templates as csrf_token(), printed as a hidden field by every POST form, and checked in a before_request hook on every state-changing POST (login and verify_export excepted). SESSION_COOKIE_SAMESITE set to Lax as defence in depth only.",
+    "fix": "Per-session token (secrets.token_urlsafe(32)) exposed to templates as csrf_token(), printed as a hidden field by every POST form, and checked in a before_request hook on every state-changing POST from a signed-in session (login is exempt; /verify-export has kept its own per-session token since Class 4; an anonymous POST carries no privilege to forge and is still redirected to /login). SESSION_COOKIE_SAMESITE set to Lax as defence in depth only.",
     "after_fix": {
       "forged_replay": {
         "no_token": 400,

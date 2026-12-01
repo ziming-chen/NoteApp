@@ -142,6 +142,12 @@ Browser re-tests after the fix:
 - The real teacher form: one token field on the page, submit → **302**, grade saved
   ([csrf-realform.json](evidence/after/csrf-realform.json)).
 
+The two grade-table screenshots (`csrf-blocked-grades.png`, `csrf-realform-grades.png`)
+are byte-identical on purpose: in both runs the stored row is unchanged (note 10 =
+9.1, "Very strong final exam."), so Chrome renders the same table, the same way. What
+differs between the two runs is the landing page — the 400 page for the forged request,
+the teacher page for the real form.
+
 ## Deviations from the lab baseline (read before grading)
 
 1. **`/verify-export` is exempt from the global check.** That page has enforced its own
