@@ -19,7 +19,9 @@ def database():
         "host": os.environ.get("TEST_DB_HOST", "127.0.0.1"),
         "port": os.environ.get("TEST_DB_PORT", "15432"),
         "user": "notesapp",
-        "password": "notesapp_pg_pw_2024",
+        # The password is not in the repository any more (class 12). Compose passes it
+        # from .env; a test run outside compose must set POSTGRES_PASSWORD itself.
+        "password": os.environ["POSTGRES_PASSWORD"],
         "connect_timeout": 5,
         "cursor_factory": psycopg2.extras.RealDictCursor,
     }
