@@ -1,0 +1,147 @@
+﻿# Class 12 - before state (vulnerable image), captured 2026-12-02T16:23:38.0231157+01:00
+## HEAD before the lab
+$ git rev-parse --short HEAD
+d685cc6
+
+$ git log --oneline -1
+d685cc6 docs: state the exact CSRF scope in the Class 11 finding
+
+$ git status --short
+
+## Part 1 - what Git remembers
+$ git log --oneline -- web/config.py
+aac1eb6 Move config to environment variables
+9f1e9fe Add hard-coded config for database and JWT
+
+$ git show 9f1e9fe:web/config.py
+# Central configuration for NotesApp.
+# TODO: these values are fine for local dev; wire them to env vars before any real deploy.
+
+# PostgreSQL connection
+DB_HOST = "db"
+DB_NAME = "notesapp"
+DB_USER = "notesapp"
+POSTGRES_PASSWORD = "notesapp_pg_pw_2024"
+
+# Secret used to sign API tokens (JWT). Keep this short so it is easy to type in tests.
+JWT_SECRET = "s3cr3t"
+
+# Flask session secret
+SECRET_KEY = "dev-session-key"
+
+$ git grep -n notesapp_pg_pw_2024
+docker-compose.yml:7:      POSTGRES_PASSWORD: notesapp_pg_pw_2024
+docker-compose.yml:25:      POSTGRES_PASSWORD: notesapp_pg_pw_2024
+docs/session03/homework/verify_live.py:50:        password="notesapp_pg_pw_2024",
+docs/session04/verify_live.py:42:        password="notesapp_pg_pw_2024", connect_timeout=5,
+docs/session05/lab2/verify_live.py:26:        password="notesapp_pg_pw_2024", connect_timeout=5,
+docs/session10/evidence/setup_rebuild.txt:49:#12 [7/7] RUN mkdir -p /var/log/notesapp /app/backups     && printf 'DB_PASSWORD=notesapp_pg_pw_2024\n' > /app/config.env     && printf '%s\n' '-- nightly dump of users table'         'admin:admin123:admin' 'prof.turing:teach123:teacher' > /app/backups/users_backup.sql     && touch /var/log/notesapp/app.log     && chmod -R 0777 /var/log/notesapp /app/backups     && chmod 0666 /app/config.env
+docs/session10/evidence/setup_stack.txt:49:#12 [7/7] RUN mkdir -p /var/log/notesapp /app/backups     && printf 'DB_PASSWORD=notesapp_pg_pw_2024\n' > /app/config.env     && printf '%s\n' '-- nightly dump of users table'         'admin:admin123:admin' 'prof.turing:teach123:teacher' > /app/backups/users_backup.sql     && touch /var/log/notesapp/app.log     && chmod -R 0777 /var/log/notesapp /app/backups     && chmod 0666 /app/config.env
+docs/session11/evidence/setup_rebuild.txt:49:#12 [7/7] RUN mkdir -p /var/log/notesapp /app/backups     && printf 'DB_PASSWORD=notesapp_pg_pw_2024\n' > /app/config.env     && printf '%s\n' '-- nightly dump of users table'         'admin:admin123:admin' 'prof.turing:teach123:teacher' > /app/backups/users_backup.sql     && touch /var/log/notesapp/app.log     && chmod -R 0777 /var/log/notesapp /app/backups     && chmod 0666 /app/config.env
+tests/conftest.py:22:        "password": "notesapp_pg_pw_2024",
+web/Dockerfile:17:    && printf 'DB_PASSWORD=notesapp_pg_pw_2024\n' > /app/config.env \
+web/app.py:41:DB_PASSWORD = os.environ.get("POSTGRES_PASSWORD", "notesapp_pg_pw_2024")
+
+$ git grep -n JWT_SECRET -- docker-compose.yml
+docker-compose.yml:26:      JWT_SECRET: "${JWT_SECRET:?Set JWT_SECRET in your environment or local .env}"
+
+$ git grep -n -e dev-session-key -e s3cr3t
+docker-compose.yml:27:      SECRET_KEY: dev-session-key
+docs/session06/README.md:15:  Break 2:       cracked the HS256 secret (s3cr3t) from a wordlist; signed a real teacher token
+docs/session06/README.md:65:| Secret found | `s3cr3t` |
+docs/session06/README.md:81:2. **The secret is a word.** `JWT_SECRET` is `s3cr3t`, six characters in leetspeak and present in a public list. A signature is only as strong as the key behind it. The lab page notes that pure brute force on six lowercase/digit characters is roughly two hours on a laptop — still nothing for an attacker; a random 256-bit key would not be reachable this way.
+docs/session06/README_STUDY.zh-CN.md:60:课件把 Part 2 写成一个**假设**：假如服务器改成拒绝 `none`，第一招就失效。但签名强度取决于**密钥**，NotesApp 用的是 `s3cr3t`。
+docs/session06/README_STUDY.zh-CN.md:75:| 密钥 | `s3cr3t` |
+docs/session06/README_STUDY.zh-CN.md:92:- `make_jwt()`（约第 111 行）：用 `JWT_SECRET` 做 HMAC-SHA-256。该值来自 `docker-compose.yml` 的 `JWT_SECRET: s3cr3t`。
+docs/session06/README_STUDY.zh-CN.md:102:3. **长随机密钥**：`s3cr3t` 是 6 个字符的字典词；HS256 的密钥至少 256 位（32 个随机字节，十六进制 64 个字符）。注意“把短词重复到 64 个字符”并不等于 256 位随机强度。
+docs/session06/README_STUDY.zh-CN.md:125:4. `s3cr3t` 被字典秒破，说明密钥强度取决于什么？长度和随机性各起什么作用？
+docs/session06/README_STUDY.zh-CN.md:164:`crack.py` 需要 alice 的真实令牌才有意义；`sign.py` 的密钥从 `crack-result.json` 读取，脚本里没有写死。第 4 步的 Python 部分已用本目录现有证据离线复跑：`crack.py` 仍输出 `s3cr3t`（第 8 个候选），`sign.py` 生成 155 字符、三段式的令牌；容器与 `curl` 步骤在 10 月 29 日实际跑通过。
+docs/session06/evidence/crack-result.json:2:  "secret": "s3cr3t",
+docs/session06/evidence/jwt-secrets.txt:8:s3cr3t
+docs/session06/finding.txt:4:  Break 2:       cracked the HS256 secret (s3cr3t) from a wordlist; signed a real teacher token
+docs/session06/verification.json:48:      "detail": "secret=s3cr3t"
+docs/session06/verification.json:100:        "secret": "s3cr3t",
+docs/session07/README.md:14:| Original Class 6 `s3cr3t`-signed teacher token on the same route | 200, Bob's note | 200, Bob's note | 401, unauthorized |
+docs/session07/audit.txt:5:         s3cr3t-signed teacher JWT  -> HTTP 401 {"error":"unauthorized"}
+tests/test_jwt.py:27:    old_token = signed_token(web_app, {"alg": "HS256"}, CLAIMS, "s3cr3t")
+web/app.py:45:SECRET_KEY = os.environ.get("SECRET_KEY", "dev-session-key")
+
+## Start the stack (existing vulnerable image, no rebuild)
+$ docker compose -f docker-compose.yml -f compose.windows.yml up -d
+ Container noteapp-db-1 Starting 
+ Container noteapp-db-1 Started 
+ Container noteapp-db-1 Waiting 
+ Container noteapp-db-1 Healthy 
+ Container noteapp-web-1 Starting 
+ Container noteapp-web-1 Started 
+
+login page reachable: True
+$ docker compose -f docker-compose.yml -f compose.windows.yml ps
+NAME            IMAGE         COMMAND                  SERVICE   CREATED       STATUS                   PORTS
+noteapp-db-1    postgres:15   "docker-entrypoint.s…"   db        2 weeks ago   Up 6 seconds (healthy)   127.0.0.1:15432->5432/tcp
+noteapp-web-1   noteapp-web   "python app.py"          web       13 days ago   Up 2 seconds             127.0.0.1:8080->5000/tcp
+
+## Part 3a - who the app is and what it can reach
+$ docker compose -f docker-compose.yml -f compose.windows.yml exec -T web id
+uid=0(root) gid=0(root) groups=0(root)
+
+$ docker compose -f docker-compose.yml -f compose.windows.yml exec -T web ls -l /app/config.env /app/backups/
+-rw-rw-rw- 1 root root   32 Nov 19 08:43 /app/config.env
+
+/app/backups/:
+total 4
+-rwxrwxrwx 1 root root 81 Nov 19 08:43 users_backup.sql
+
+$ docker compose -f docker-compose.yml -f compose.windows.yml exec -T web cat /app/config.env
+DB_PASSWORD=notesapp_pg_pw_2024
+
+$ docker compose -f docker-compose.yml -f compose.windows.yml exec -T web cat /app/backups/users_backup.sql
+-- nightly dump of users table
+admin:admin123:admin
+prof.turing:teach123:teacher
+
+$ docker compose -f docker-compose.yml -f compose.windows.yml exec -T web ls -l /var/run/docker.sock
+srw-rw---- 1 root root 0 Dec  2 15:12 /var/run/docker.sock
+
+$ docker compose -f docker-compose.yml -f compose.windows.yml exec -T web ls /host
+Initialize-CommentKey.ps1
+Initialize-ExportKey.ps1
+LICENSE
+Launch-NoteApp.ps1
+README.md
+README_STUDY.zh-CN.md
+Session02_Data_Flow.png
+Session02_Data_Flow.svg
+Start-NoteApp.cmd
+Stop-NoteApp.cmd
+Stop-NoteApp.ps1
+compose.windows.yml
+db
+docker-compose.https.yml
+docker-compose.https.yml.example
+docker-compose.yml
+docs
+nginx
+project1
+pytest.ini
+requirements-dev.txt
+ruff.toml
+tests
+web
+
+$ docker compose -f docker-compose.yml -f compose.windows.yml exec -T web sh -c head -3 /host/docker-compose.yml
+services:
+  db:
+    image: postgres:15
+
+$ docker compose -f docker-compose.yml -f compose.windows.yml exec -T web sh -c grep -n "" /app/config.env
+/app/config.env: 1: Syntax error: Unterminated quoted string
+
+## The app still does its job (before the fix)
+$ docker compose -f docker-compose.yml -f compose.windows.yml exec -T web python -c import urllib.request;print(urllib.request.urlopen("http://127.0.0.1:5000/login").status)
+  File "<string>", line 1
+    import urllib.request;print(urllib.request.urlopen(http://127.0.0.1:5000/login).status)
+                                                           ^
+SyntaxError: invalid syntax
+
+DONE 2026-12-02T16:23:48.6751803+01:00

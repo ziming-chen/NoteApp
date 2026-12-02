@@ -1,0 +1,19 @@
+﻿# Class 12 Part 2 - rotate the secrets (2026-12-02T16:26:37.3392355+01:00)
+## The old key still opens the database (before the rotation)
+$ docker compose -f docker-compose.yml -f compose.windows.yml exec -T web python -c import psycopg2; psycopg2.connect(host='db', dbname='notesapp', user='notesapp', password='notesapp_pg_pw_2024'); print('OLD PASSWORD STILL WORKS')
+OLD PASSWORD STILL WORKS
+
+## New secrets (values written to .env only, never printed here)
+POSTGRES_PASSWORD: 43 chars; JWT_SECRET: 43 chars; SECRET_KEY: 43 chars
+previous .env copied to .secrets\env-backup-20261202-162637.env
+wrote .env (ASCII, no BOM) with three names
+$ git check-ignore -v .env
+.gitignore:13:.env	.env
+
+$ git status --short
+
+## Change the lock on the database itself
+$ docker compose -f docker-compose.yml -f compose.windows.yml exec -T db psql -U notesapp -d notesapp -c ALTER USER notesapp PASSWORD '<redacted-POSTGRES_PASSWORD>';
+ALTER ROLE
+
+DONE 2026-12-02T16:26:38.3364712+01:00

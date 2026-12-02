@@ -1,0 +1,42 @@
+SECRETS + LEAST PRIVILEGE - NotesApp flaws #12, #6, #13 closed
+
+  Find:   git show 9f1e9fe:web/config.py  -> DB password: notesapp_pg_pw_2024  (deleted on 9 Sept;
+                                            the commit that "moved" it is aac1eb6)
+          git grep (today)                -> 5 lines in 4 files of live code
+                                            (expect 4 in 3; +1 is tests/conftest.py)
+          docker compose exec web id      -> uid=0(root) gid=0(root) groups=0(root)
+          /app/config.env                 -> -rw-rw-rw- 1 root root 32
+                                            DB_PASSWORD=notesapp_pg_pw_2024
+          /app/backups/users_backup.sql   -> -rwxrwxrwx 1 root root 81
+                                            admin:admin123:admin, prof.turing:teach123:teacher
+          /var/run/docker.sock            -> srw-rw---- 1 root root   (the host engine's door)
+          /host                           -> the whole project tree, 24 entries
+
+  Fix:    3 new secrets in .env (not in Git), ${...} in docker-compose.yml, no default in app.py
+          ALTER USER on the database
+          Dockerfile: USER notesapp, log 0640, no config.env, no backup
+          docker-compose.yml: no docker.sock, no /host
+
+  Closed: old DB password                 -> FATAL: password authentication failed for user "notesapp"
+          id                              -> uid=999(notesapp) gid=999(notesapp) groups=999(notesapp)
+          config.env, backups, docker.sock, /host -> No such file or directory (4 times)
+          touch /app/newfile              -> Permission denied
+          image metadata                  -> Config.User = notesapp
+
+  Still works: alice sees grades [x]  teacher saves a grade [x]  admin ping [x]
+
+  Detail: the three values are 43-character secrets.token_urlsafe(32) strings, written to .env
+          as ASCII without a BOM and never committed (.gitignore:13:.env). Compose carries only
+          the names, in the ${NAME:?message} form, which refuses to start on an empty value.
+          Changing .env alone does not change the database: POSTGRES_PASSWORD is only used at
+          initdb time, so the lock was changed with ALTER USER. 35 users and 60 notes survived;
+          note 10 is still 9.1 "Very strong final exam." as aesgcm:v1: ciphertext.
+  Scan:   gitleaks over 27 commits: 16 findings, none a live secret - 9 JWT tokens kept as
+          Class 6/7/10/11 evidence, 7 hits that are three token_sha256 hashes and one CSRF token.
+          It does not flag s3cr3t or notesapp_pg_pw_2024: they look like ordinary words.
+  Tests:  115 passed; the four security modules at 100% statements and branches.
+  Data:   users 35, notes 60, note 10 unchanged.
+  Limits: the database port is still published on 127.0.0.1:15432 (optional item in the lab; the
+          local test workflow needs it); no secret manager, no image scan, no read-only rootfs,
+          no dropped capabilities. Verified over HTTP sessions, not a browser window.
+  Commit: see README ("Reproduce"); the patch is docs/session12/fix.patch

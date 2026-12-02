@@ -1,0 +1,108 @@
+﻿# Class 12 Part 3b/3c and Part 4 - the hardened image (2026-12-02T16:28:46.5160206+01:00)
+## Rebuild with the new Dockerfile and the reduced mounts
+build output saved to evidence/after/build_after.txt; last lines:
+#14 resolving provenance for metadata file
+#14 DONE 0.0s
+ Image noteapp-web Built 
+ Container noteapp-db-1 Running 
+ Container noteapp-web-1 Recreate 
+ Container noteapp-web-1 Recreated 
+ Container noteapp-db-1 Waiting 
+ Container noteapp-db-1 Healthy 
+ Container noteapp-web-1 Starting 
+ Container noteapp-web-1 Started 
+
+login page reachable after rebuild: True
+## Part 4 - the same commands as Part 3a
+$ docker compose -f docker-compose.yml -f compose.windows.yml exec -T web id
+uid=999(notesapp) gid=999(notesapp) groups=999(notesapp)
+
+$ docker compose -f docker-compose.yml -f compose.windows.yml exec -T web ls -l /app/config.env /app/backups /var/run/docker.sock /host
+ls: cannot access '/app/config.env': No such file or directory
+ls: cannot access '/app/backups': No such file or directory
+ls: cannot access '/var/run/docker.sock': No such file or directory
+ls: cannot access '/host': No such file or directory
+
+$ docker compose -f docker-compose.yml -f compose.windows.yml exec -T web touch /app/newfile
+touch: cannot touch '/app/newfile': Permission denied
+
+$ docker compose -f docker-compose.yml -f compose.windows.yml exec -T web ls -ld /var/log/notesapp
+drwxr-x--- 1 notesapp notesapp 4096 Dec  2 15:28 /var/log/notesapp
+
+$ docker compose -f docker-compose.yml -f compose.windows.yml exec -T web ls -l /var/log/notesapp/app.log
+-rw-r----- 1 notesapp notesapp 122 Dec  2 15:28 /var/log/notesapp/app.log
+
+$ docker compose -f docker-compose.yml -f compose.windows.yml exec -T web tail -5 /var/log/notesapp/app.log
+2026-12-02 15:28:51 comment migration migrated=0 verified=60
+2026-12-02 15:28:51 comment migration migrated=0 verified=60
+
+$ docker compose -f docker-compose.yml -f compose.windows.yml exec -T web sh -c ls -l /app/app.py
+-rwxr-xr-x 1 root root 20311 Dec  2 15:27 /app/app.py
+
+## The image itself declares the user
+$ docker image inspect noteapp-web --format "{{.Config.User}}"
+notesapp
+
+## The service container is the only thing that changed; the database is untouched
+$ docker compose -f docker-compose.yml -f compose.windows.yml exec -T db psql -U notesapp -d notesapp -tAc SELECT count(*) FROM users
+35
+
+$ docker compose -f docker-compose.yml -f compose.windows.yml exec -T db psql -U notesapp -d notesapp -tAc SELECT count(*) FROM notes
+60
+
+## Regression suite, run as the same unprivileged user inside the image
+$ docker compose run --rm -e TEST_DB_HOST=db -e TEST_DB_PORT=5432 -e COVERAGE_FILE=/tmp/.coverage web python -m pytest -q -p no:cacheprovider --cov=export_hmac --cov=comment_crypto --cov=comment_migration --cov=password_storage --cov-branch --cov-report=term-missing --cov-fail-under=95
+ Container noteapp-db-1 Running 
+ Container noteapp-db-1 Waiting 
+ Container noteapp-db-1 Healthy 
+ Container noteapp-web-run-5553b9ebb5a4 Creating 
+ Container noteapp-web-run-5553b9ebb5a4 Created 
+/usr/local/bin/python: No module named pytest
+System.Management.Automation.RemoteException
+
+DONE 2026-12-02T16:28:55.9418667+01:00
+
+## The image ships only the runtime dependencies; pytest is installed in the throwaway test container
+$ docker compose run --rm --user root -e TEST_DB_HOST=db -e TEST_DB_PORT=5432 web sh -c "pip install -q pytest==9.0.3 pytest-cov==7.1.0 && cd /app && python -m pytest -q --cov=export_hmac --cov=comment_crypto --cov=comment_migration --cov=password_storage --cov-branch --cov-report=term-missing --cov-fail-under=95"
+  self.warn(f"Module {pkg} was never imported.", slug="module-not-imported")
+/usr/local/lib/python3.11/site-packages/coverage/inorout.py:577: CoverageWarning: Module password_storage was never imported. (module-not-imported); see https://coverage.readthedocs.io/en/7.18.0/messages.html#warning-module-not-imported
+  self.warn(f"Module {pkg} was never imported.", slug="module-not-imported")
+/usr/local/lib/python3.11/site-packages/coverage/control.py:981: CoverageWarning: No data was collected. (no-data-collected); see https://coverage.readthedocs.io/en/7.18.0/messages.html#warning-no-data-collected
+  self._warn("No data was collected.", slug="no-data-collected")
+/usr/local/lib/python3.11/site-packages/pytest_cov/plugin.py:366: CovReportWarning: Failed to generate report: No data to report.
+System.Management.Automation.RemoteException
+  warnings.warn(CovReportWarning(message), stacklevel=1)
+
+WARNING: Failed to generate report: No data to report.
+
+
+ERROR: Coverage failure: total of 0 is less than fail-under=95
+
+================================ tests coverage ================================
+FAIL Required test coverage of 95% not reached. Total coverage: 0.00%
+no tests ran in 0.01s
+System.Management.Automation.RemoteException
+
+DONE 2026-12-02T16:29:08.8933767+01:00
+
+## The image ships only the runtime dependencies and only web/; the suite is run from the
+## repository mounted read-write into a throwaway container.
+$ docker compose run --rm --user root -e TEST_DB_HOST=db -e TEST_DB_PORT=5432 -v "<repo>:/src" -w /src web sh -c "pip install -q pytest==9.0.3 pytest-cov==7.1.0 && cd /src && COVERAGE_FILE=/tmp/.coverage python -m pytest -q -p no:cacheprovider --cov=export_hmac --cov=comment_crypto --cov=comment_migration --cov=password_storage --cov-branch --cov-report=term-missing --cov-fail-under=95"
+System.Management.Automation.RemoteException
+........................................................................ [ 62%]
+...........................................                              [100%]
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.11.18-final-0 _______________
+
+Name                       Stmts   Miss Branch BrPart  Cover   Missing
+----------------------------------------------------------------------
+web/comment_crypto.py         40      0     12      0   100%
+web/comment_migration.py      27      0     10      0   100%
+web/export_hmac.py            32      0      8      0   100%
+web/password_storage.py       13      0      4      0   100%
+----------------------------------------------------------------------
+TOTAL                        112      0     34      0   100%
+Required test coverage of 95% reached. Total coverage: 100.00%
+115 passed in 12.39s
+
+DONE 2026-12-02T16:29:35.7504171+01:00

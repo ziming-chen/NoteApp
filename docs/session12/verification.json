@@ -1,0 +1,135 @@
+{
+  "lab": "Class 12 - Change the locks, take back the keys (secrets, permissions, Docker)",
+  "app": "NotesApp clone, HTTP on 127.0.0.1:8080 (compose.windows.yml override); db on 127.0.0.1:15432",
+  "date": "2026-12-02",
+  "author": "Chen Ziming (CHU 2023905333)",
+  "mode": "solo (individual execution)",
+  "environment": {
+    "os": "Windows 11",
+    "docker_desktop": "4.x",
+    "engine": "29.8.2",
+    "compose": "5.5.1",
+    "web_image": "python:3.11-slim, Flask 3.0.3, psycopg2-binary 2.9.9",
+    "database": "postgres:15",
+    "head_before_lab": "d685cc6"
+  },
+  "source": {
+    "lab_page": "https://kristenpire.github.io/epita-security-labs/class12/secrets-permissions-docker/",
+    "patch": "fix.patch",
+    "evidence": "evidence/before and evidence/after"
+  },
+  "part1_git_history": {
+    "file_history": {
+      "aac1eb6": "Move config to environment variables",
+      "9f1e9fe": "Add hard-coded config for database and JWT"
+    },
+    "deleted_file_still_readable": {
+      "command": "git show 9f1e9fe:web/config.py",
+      "POSTGRES_PASSWORD": "notesapp_pg_pw_2024",
+      "JWT_SECRET": "s3cr3t",
+      "SECRET_KEY": "dev-session-key"
+    },
+    "same_password_in_todays_tree": {
+      "command": "git grep -n notesapp_pg_pw_2024",
+      "lines": 11,
+      "files": 10,
+      "live_code": { "lines": 5, "files": 4, "detail": ["docker-compose.yml:7", "docker-compose.yml:25", "web/Dockerfile:17", "web/app.py:41", "tests/conftest.py:22"] },
+      "lab_expectation": "4 lines in 3 files (docker-compose.yml twice, web/Dockerfile, web/app.py); this fork has one extra test fixture",
+      "archived": { "lines": 6, "where": "docs/session03, docs/session04, docs/session05, docs/session10, docs/session11" }
+    },
+    "jwt_secret_already_moved": {
+      "command": "git grep -n JWT_SECRET -- docker-compose.yml",
+      "result": "line 26 is ${JWT_SECRET:?Set JWT_SECRET in your environment or local .env} - the name only",
+      "note": "Class 7 moved the value to .env and rotated it; the strong value was never committed"
+    },
+    "gitleaks": {
+      "command": "docker run --rm -v <repo>:/repo ghcr.io/gitleaks/gitleaks:latest detect --source /repo -v",
+      "commits_scanned": 27,
+      "findings": 16,
+      "rules": { "jwt": 9, "generic-api-key": 7 },
+      "live_secrets_found": 0,
+      "interpretation": "the JWT hits are tokens kept as evidence in Classes 6, 7, 10 and 11 (dead); the generic-api-key hits are three token_sha256 hashes from Class 7 and one Class 11 CSRF token. s3cr3t and notesapp_pg_pw_2024 are not flagged: they look like ordinary words."
+    }
+  },
+  "part2_new_secrets": {
+    "files_changed": ["docker-compose.yml", "web/app.py", "tests/conftest.py", ".env.example (new)"],
+    "secrets": {
+      "POSTGRES_PASSWORD": "43 chars, secrets.token_urlsafe(32)",
+      "JWT_SECRET": "43 chars, rotated",
+      "SECRET_KEY": "43 chars, rotated"
+    },
+    "storage": {
+      "values": ".env next to docker-compose.yml, ASCII without BOM, untracked",
+      "names_in_git": "${NAME:?...} - compose refuses to start when a value is missing",
+      "git_check_ignore": ".gitignore:13:.env",
+      "git_status_lists_env": false,
+      "example_file": ".env.example with the three names and no values"
+    },
+    "no_default_in_code": {
+      "DB_PASSWORD": "os.environ[\"POSTGRES_PASSWORD\"]",
+      "JWT_SECRET": "os.environ[\"JWT_SECRET\"]",
+      "SECRET_KEY": "os.environ[\"SECRET_KEY\"]",
+      "missing_value_behaviour": "KeyError at startup"
+    },
+    "database_lock": {
+      "command": "docker compose exec db psql -U notesapp -d notesapp -c \"ALTER USER notesapp PASSWORD '<new value>';\"",
+      "response": "ALTER ROLE",
+      "why_needed": "POSTGRES_PASSWORD is only used at initdb time; the pgdata volume already existed"
+    },
+    "old_key_after_rotation": {
+      "command": "docker compose exec web python -c \"...psycopg2.connect(..., password='notesapp_pg_pw_2024')\"",
+      "result": "FATAL: password authentication failed for user \"notesapp\"",
+      "app_with_new_key": "NEW PASSWORD WORKS"
+    },
+    "data_after_rotation": { "users": 35, "notes": 60, "note_10": { "id": 10, "student_id": 10, "grade": 9.1, "comment_prefix": "aesgcm:v1:" } }
+  },
+  "part3_container": {
+    "before": {
+      "id": "uid=0(root) gid=0(root) groups=0(root)",
+      "app_config_env": { "mode": "-rw-rw-rw-", "owner": "root root", "bytes": 32, "content": "DB_PASSWORD=notesapp_pg_pw_2024" },
+      "app_backups_users_backup_sql": { "mode": "-rwxrwxrwx", "owner": "root root", "bytes": 81, "content": "admin:admin123:admin, prof.turing:teach123:teacher" },
+      "var_run_docker_sock": "srw-rw---- 1 root root",
+      "host_mount": "the whole project tree (24 entries)",
+      "log_dir": "-rwxrwxrwx /var/log/notesapp/app.log inside a 0777 directory"
+    },
+    "fix": {
+      "dockerfile": "useradd --system --no-create-home notesapp; mkdir /var/log/notesapp; chown notesapp; chmod 0750 directory, 0640 log; no config.env and no backup created; USER notesapp",
+      "compose": "the whole volumes: block removed from web (no /var/run/docker.sock, no .:/host)",
+      "image_config_user": "notesapp"
+    },
+    "after": {
+      "id": "uid=999(notesapp) gid=999(notesapp) groups=999(notesapp)",
+      "missing_paths": ["/app/config.env", "/app/backups", "/var/run/docker.sock", "/host"],
+      "ls_result": "No such file or directory, four times",
+      "touch_app_newfile": "touch: cannot touch '/app/newfile': Permission denied",
+      "log_dir": "drwxr-x--- notesapp notesapp",
+      "log_file": "-rw-r----- notesapp notesapp",
+      "log_still_written": "comment migration migrated=0 verified=60",
+      "mounts": ["/run/secrets/comment_key", "/run/secrets/export_hmac_key"],
+      "ports": "127.0.0.1:8080->5000 only"
+    }
+  },
+  "part4_still_works": {
+    "method": "curl with cookie jars against the real pages, before and after the hardening",
+    "before": { "alice_login": 302, "alice_dashboard": 200, "teacher_save": 302, "teacher_token_boxes": 1, "admin_ping": 200, "admin_token_boxes": 37, "eve_note_10": "9.1 / Very strong final exam." },
+    "after": { "alice_login": 302, "alice_dashboard": 200, "teacher_save": 302, "teacher_token_boxes": 1, "admin_ping": 200, "admin_token_boxes": 37, "eve_note_10": "9.1 / Very strong final exam." },
+    "ping_output": "PING 127.0.0.1 (127.0.0.1) 56(84) bytes of data; 1 packet, 0% loss"
+  },
+  "repository_after": {
+    "git_status_short": ["M docker-compose.yml", "M tests/conftest.py", "M web/Dockerfile", "M web/app.py", "?? .env.example"],
+    "git_grep_code_only": { "command": "git grep -n -e notesapp_pg_pw_2024 -e s3cr3t -e dev-session-key -- . \":(exclude)docs\"", "hits": ["tests/test_jwt.py:27 - a deliberate negative test that signs a token with the dead key"] },
+    "git_grep_all_files": 15
+  },
+  "tests": {
+    "command": "docker compose run --rm --user root -e TEST_DB_HOST=db -e TEST_DB_PORT=5432 -v <repo>:/src -w /src web sh -c 'pip install -q pytest==9.0.3 pytest-cov==7.1.0 && cd /src && COVERAGE_FILE=/tmp/.coverage python -m pytest -q -p no:cacheprovider --cov=... --cov-fail-under=95'",
+    "passed": 115,
+    "failed": 0,
+    "coverage": { "web/comment_crypto.py": "100%", "web/comment_migration.py": "100%", "web/export_hmac.py": "100%", "web/password_storage.py": "100%", "total": "100%" },
+    "note": "pytest is a development dependency and is installed into the throwaway test container; the service container itself runs as notesapp."
+  },
+  "limits": {
+    "db_port_published": "127.0.0.1:15432 from compose.windows.yml - optional item in the lab, kept because the local test workflow connects from the host",
+    "browser": "the three flows were verified over HTTP sessions, not a browser window; no screenshot is included",
+    "not_done": ["secret manager", "image scanning", "read-only root filesystem", "dropped capabilities", "resource limits", "non-root database user", "docker compose down"]
+  }
+}

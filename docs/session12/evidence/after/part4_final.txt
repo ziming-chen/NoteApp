@@ -1,0 +1,63 @@
+﻿# Class 12 Part 4 - final state (2026-12-02T16:29:47.2675953+01:00)
+## Repository state
+$ git status --short
+ M docker-compose.yml
+ M tests/conftest.py
+ M web/Dockerfile
+ M web/app.py
+?? .env.example
+
+$ git diff --stat
+warning: in the working copy of 'docker-compose.yml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/conftest.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'web/Dockerfile', LF will be replaced by CRLF the next time Git touches it
+ docker-compose.yml | 15 +++++++--------
+ tests/conftest.py  |  4 +++-
+ web/Dockerfile     | 19 ++++++++++---------
+ web/app.py         |  7 +++++--
+ 4 files changed, 25 insertions(+), 20 deletions(-)
+
+$ git ls-files .env
+
+$ git check-ignore -v .env
+.gitignore:13:.env	.env
+
+## The three strings the lab searches for, in the code (docs excluded)
+$ git grep -n -e notesapp_pg_pw_2024 -e s3cr3t -e dev-session-key -- . ":(exclude)docs"
+tests/test_jwt.py:27:    old_token = signed_token(web_app, {"alg": "HS256"}, CLAIMS, "s3cr3t")
+
+## Every remaining mention, by file (historical reports keep the values on purpose)
+$ git grep -c -e notesapp_pg_pw_2024 -e s3cr3t -e dev-session-key
+docs/session03/homework/verify_live.py:1
+docs/session04/verify_live.py:1
+docs/session05/lab2/verify_live.py:1
+docs/session06/README.md:3
+docs/session06/README_STUDY.zh-CN.md:6
+docs/session06/evidence/crack-result.json:1
+docs/session06/evidence/jwt-secrets.txt:1
+docs/session06/finding.txt:1
+docs/session06/verification.json:2
+docs/session07/README.md:1
+docs/session07/audit.txt:1
+docs/session10/evidence/setup_rebuild.txt:1
+docs/session10/evidence/setup_stack.txt:1
+docs/session11/evidence/setup_rebuild.txt:1
+tests/test_jwt.py:1
+
+## The container: user, mounts, ports
+$ docker compose -f docker-compose.yml -f compose.windows.yml ps
+NAME            IMAGE         COMMAND                  SERVICE   CREATED              STATUS                   PORTS
+noteapp-db-1    postgres:15   "docker-entrypoint.s…"   db        2 minutes ago        Up 2 minutes (healthy)   127.0.0.1:15432->5432/tcp
+noteapp-web-1   noteapp-web   "python app.py"          web       About a minute ago   Up 58 seconds            127.0.0.1:8080->5000/tcp
+
+$ docker inspect noteapp-web-1 --format "user={{.Config.User}} mounts={{range .Mounts}}{{.Destination}} {{end}}"
+user=notesapp mounts=/run/secrets/comment_key /run/secrets/export_hmac_key 
+
+$ docker inspect noteapp-web-1 --format "{{json .HostConfig.PortBindings}}"
+{"5000/tcp":[{"HostIp":"127.0.0.1","HostPort":"8080"}]}
+
+## The database is still reachable only through the publish the local tests need
+$ docker inspect noteapp-db-1 --format "{{json .HostConfig.PortBindings}}"
+{"5432/tcp":[{"HostIp":"127.0.0.1","HostPort":"15432"}]}
+
+DONE 2026-12-02T16:29:49.8162856+01:00

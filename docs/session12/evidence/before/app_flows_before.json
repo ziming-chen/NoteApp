@@ -1,0 +1,35 @@
+﻿{
+    "label":  "before",
+    "measured_at":  "2026-12-02T16:26:02.4624291+01:00",
+    "base":  "http://127.0.0.1:8080",
+    "steps":  {
+                  "alice":  {
+                                "login":  302,
+                                "dashboard":  200,
+                                "shows_grades":  true
+                            },
+                  "eve":  {
+                              "login":  302,
+                              "dashboard":  200,
+                              "note10_is_9_1":  true,
+                              "comment_intact":  true
+                          },
+                  "teacher":  {
+                                  "login":  302,
+                                  "teacher_page":  200,
+                                  "token_boxes":  1,
+                                  "token":  true,
+                                  "save":  302
+                              },
+                  "admin":  {
+                                "login":  302,
+                                "admin_page":  200,
+                                "token_boxes":  37,
+                                "token":  true,
+                                "ping":  200
+                            },
+                  "eve_after":  {
+                                    "note10_is_9_1":  true
+                                }
+              }
+}
