@@ -20,10 +20,11 @@
 | Session 10: stored XSS | [Stored `<script>` comment, browser proof and autoescaping fix](docs/session10/README.md) |
 | Session 11: CSRF | [Forged grade change, per-session token and audit](docs/session11/README.md) |
 | Session 12: secrets, permissions and Docker | [Git-history secret, `.env` rotation, non-root container and removed mounts](docs/session12/README.md) |
+| Session 13: brute force and rate limiting | [Password guesses, spraying and the per-account/per-address counters](docs/session13/README.md) |
 
 **Session 05 pair:** 陈子明 Chen Ziming (CHU ID 2023905333) and 吴彦澜 Wu Yanlan (CHU ID 2023905420).
 
-The active application includes comment encryption, authenticated CSV exports, Argon2id upgrade-on-login, HS256 JWT verification, a parameterised login query, an argument-list admin ping, default HTML autoescaping for grade comments and a per-session CSRF token on every state-changing form. Since Class 12 the container runs as `notesapp`, mounts nothing but the two key files, and takes its three secrets (`POSTGRES_PASSWORD`, `JWT_SECRET`, `SECRET_KEY`) from a local `.env` that Git ignores; copy `.env.example` and fill it before starting the stack. [Session 12 setup](docs/session12/README.md#reproduce)
+The active application includes comment encryption, authenticated CSV exports, Argon2id upgrade-on-login, HS256 JWT verification, a parameterised login query, an argument-list admin ping, default HTML autoescaping for grade comments and a per-session CSRF token on every state-changing form. Since Class 12 the container runs as `notesapp`, mounts nothing but the two key files, and takes its three secrets (`POSTGRES_PASSWORD`, `JWT_SECRET`, `SECRET_KEY`) from a local `.env` that Git ignores; copy `.env.example` and fill it before starting the stack. Since Class 13 the login counts wrong tries per account (5) and per address (20) in a 60-second window and answers `429` without checking the password. [Session 12 setup](docs/session12/README.md#reproduce) · [Session 13 counter](docs/session13/README.md)
 
 The optional HTTPS overlay puts nginx in front of Flask and removes the direct web port. The Windows launcher uses plain HTTP. Run the regression suite from the repository root after installing `requirements-dev.txt`, with the local lab PostgreSQL service available on port 15432. [Session 05 HTTPS setup and certificate generation](docs/session05/README.md#run-the-submitted-application)
 
@@ -31,7 +32,7 @@ The optional HTTPS overlay puts nginx in front of Flask and removes the direct w
 python -m pytest -q --cov=export_hmac --cov=comment_crypto --cov=comment_migration --cov=password_storage --cov-branch --cov-report=term-missing --cov-fail-under=95
 ```
 
-The application suite has 115 passing checks after Class 12. Integration tests use disposable databases and read the database password from the environment. The application remains a deliberately vulnerable course target. [Session 12 test output](docs/session12/evidence/after/pytest.txt)
+The application suite has 122 passing checks after Class 13. Integration tests use disposable databases and read the database password from the environment. The application remains a deliberately vulnerable course target. [Session 13 test output](docs/session13/evidence/after/pytest.txt)
 
 ## Session 02 Threat Model
 

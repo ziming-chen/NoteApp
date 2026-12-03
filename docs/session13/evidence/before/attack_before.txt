@@ -1,0 +1,220 @@
+﻿# Class 13 Part 1 - attacks on the unfixed login (2026-12-03T09:43:32.9805210+01:00)
+ Container noteapp-db-1 Running 
+ Container noteapp-db-1 Waiting 
+ Container noteapp-db-1 Healthy 
+login page reachable: True
+
+## The account list (usernames are not a secret: think of a class list)
+users.txt: 35 accounts, first five: admin, alice, bob, carol, dave
+teacher positions in that list: 22, 23, 24, 25
+
+## How the stored passwords look (legacy values are plaintext in this teaching app)
+admin -> $argon2id
+alice -> $argon2id
+bob -> bobpw
+prof.turing -> $argon2id
+
+## Baseline: 'login failure' lines in the log before the attack: 177
+
+## Attack 1 - many keys, one door: 200 common passwords against admin
+try   1  123456          -> 200
+try   2  password        -> 200
+try   3  123456789       -> 200
+try   4  12345678        -> 200
+try   5  12345           -> 200
+try   6  qwerty          -> 200
+try   7  1234567         -> 200
+try   8  111111          -> 200
+try   9  123123          -> 200
+try  10  abc123          -> 200
+try  11  1234567890      -> 200
+try  12  000000          -> 200
+try  13  iloveyou        -> 200
+try  14  1234            -> 200
+try  15  password1       -> 200
+try  16  qwerty123       -> 200
+try  17  1q2w3e4r        -> 200
+try  18  654321          -> 200
+try  19  666666          -> 200
+try  20  987654321       -> 200
+try  21  123321          -> 200
+try  22  dragon          -> 200
+try  23  monkey          -> 200
+try  24  sunshine        -> 200
+try  25  princess        -> 200
+try  26  football        -> 200
+try  27  letmein         -> 200
+try  28  welcome         -> 200
+try  29  shadow          -> 200
+try  30  master          -> 200
+try  31  superman        -> 200
+try  32  michael         -> 200
+try  33  jordan          -> 200
+try  34  baseball        -> 200
+try  35  121212          -> 200
+try  36  qazwsx          -> 200
+try  37  trustno1        -> 200
+try  38  hello           -> 200
+try  39  freedom         -> 200
+try  40  whatever        -> 200
+try  41  charlie         -> 200
+try  42  7777777         -> 200
+try  43  888888          -> 200
+try  44  555555          -> 200
+try  45  112233          -> 200
+try  46  159753          -> 200
+try  47  aaaaaa          -> 200
+try  48  zxcvbnm         -> 200
+try  49  asdfghjkl       -> 200
+try  50  qwertyuiop      -> 200
+try  51  1qaz2wsx        -> 200
+try  52  123qwe          -> 200
+try  53  1q2w3e          -> 200
+try  54  password123     -> 200
+try  55  admin           -> 200
+try  56  root            -> 200
+try  57  toor            -> 200
+try  58  guest           -> 200
+try  59  test            -> 200
+try  60  test123         -> 200
+try  61  user            -> 200
+try  62  login           -> 200
+try  63  passw0rd        -> 200
+try  64  p@ssw0rd        -> 200
+try  65  Password1       -> 200
+try  66  changeme        -> 200
+try  67  secret          -> 200
+try  68  default         -> 200
+try  69  welcome1        -> 200
+try  70  welcome123      -> 200
+try  71  hello123        -> 200
+try  72  love            -> 200
+try  73  lovely          -> 200
+try  74  flower          -> 200
+try  75  cookie          -> 200
+try  76  chocolate       -> 200
+try  77  summer          -> 200
+try  78  winter          -> 200
+try  79  spring          -> 200
+try  80  autumn          -> 200
+try  81  soccer          -> 200
+try  82  tennis          -> 200
+try  83  hockey          -> 200
+try  84  killer          -> 200
+try  85  batman          -> 200
+try  86  pokemon         -> 200
+try  87  naruto          -> 200
+try  88  starwars        -> 200
+try  89  matrix          -> 200
+try  90  computer        -> 200
+try  91  internet        -> 200
+try  92  samsung         -> 200
+try  93  google          -> 200
+try  94  apple           -> 200
+try  95  android         -> 200
+try  96  banana          -> 200
+try  97  orange          -> 200
+try  98  tigger          -> 200
+try  99  ginger          -> 200
+try 100  pepper          -> 200
+try 101  buster          -> 200
+try 102  harley          -> 200
+try 103  ranger          -> 200
+try 104  hunter          -> 200
+try 105  thomas          -> 200
+try 106  robert          -> 200
+try 107  daniel          -> 200
+try 108  andrew          -> 200
+try 109  joshua          -> 200
+try 110  jessica         -> 200
+try 111  jennifer        -> 200
+try 112  michelle        -> 200
+try 113  nicole          -> 200
+try 114  ashley          -> 200
+try 115  amanda          -> 200
+try 116  anthony         -> 200
+try 117  george          -> 200
+try 118  london          -> 200
+try 119  paris           -> 200
+try 120  berlin          -> 200
+try 121  madrid          -> 200
+try 122  tokyo           -> 200
+try 123  beijing         -> 200
+try 124  shanghai        -> 200
+try 125  a123456         -> 200
+try 126  aa123456        -> 200
+try 127  abcd1234        -> 200
+try 128  qwe123          -> 200
+try 129  asd123          -> 200
+try 130  zxc123          -> 200
+try 131  woaini          -> 200
+try 132  5201314         -> 200
+try 133  123abc          -> 200
+try 134  147258369       -> 200
+try 135  1234qwer        -> 200
+try 136  qwer1234        -> 200
+try 137  asdf1234        -> 200
+try 138  zaq12wsx        -> 200
+try 139  1111            -> 200
+try 140  0000            -> 200
+try 141  11111111        -> 200
+try 142  00000000        -> 200
+try 143  88888888        -> 200
+try 144  123654          -> 200
+try 145  admin1          -> 200
+try 146  admin12         -> 200
+try 147  admin123        -> 302
+
+147 tries in 11.4 seconds. Answers: {200: 146, 302: 1}
+FOUND: admin / admin123
+WALL CLOCK: 11.65 s
+
+## What the app wrote down while being guessed
+2026-12-03 08:43:48 login failure username='admin'
+2026-12-03 08:43:48 login failure username='admin'
+2026-12-03 08:43:48 login success user=admin role=admin
+'login failure' lines now: 323
+'login blocked' lines now: 0
+
+## Attack 2 - one key, many doors: the password 'teach123' on every account
+try   1  admin           -> 200
+try   2  alice           -> 200
+try   3  bob             -> 200
+try   4  carol           -> 200
+try   5  dave            -> 200
+try   6  emma            -> 200
+try   7  eve             -> 200
+try   8  frank           -> 200
+try   9  grace           -> 200
+try  10  heidi           -> 200
+try  11  ivan            -> 200
+try  12  judy            -> 200
+try  13  liam            -> 200
+try  14  lucas           -> 200
+try  15  mallory         -> 200
+try  16  mia             -> 200
+try  17  niaj            -> 200
+try  18  noah            -> 200
+try  19  nora            -> 200
+try  20  olivia          -> 200
+try  21  peggy           -> 200
+try  22  prof.hopper     -> 302
+try  23  prof.knuth      -> 302
+try  24  prof.lovelace   -> 302
+try  25  prof.turing     -> 302
+try  26  quentin         -> 200
+try  27  rupert          -> 200
+try  28  sybil           -> 200
+try  29  trent           -> 200
+try  30  ursula          -> 200
+try  31  victor          -> 200
+try  32  wendy           -> 200
+try  33  xavier          -> 200
+try  34  yvonne          -> 200
+try  35  zack            -> 200
+
+35 accounts, one try each, in 0.8 seconds. Answers: {200: 31, 302: 4}
+FOUND: 4 accounts open with 'teach123': ['prof.hopper', 'prof.knuth', 'prof.lovelace', 'prof.turing']
+WALL CLOCK: 1.01 s
+
+DONE 2026-12-03T09:43:58.0539269+01:00

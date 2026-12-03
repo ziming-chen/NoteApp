@@ -1,0 +1,86 @@
+{
+  "lab": "Class 13 - Count the tries (brute force and rate limiting)",
+  "app": "NotesApp clone, HTTP on 127.0.0.1:8080 (compose.windows.yml override), Flask 3.0.3, PostgreSQL 15",
+  "date": "2026-12-03",
+  "author": "Chen Ziming (CHU 2023905333)",
+  "mode": "solo (individual execution)",
+  "environment": {
+    "os": "Windows 11",
+    "engine": "29.8.2",
+    "python": "3.12",
+    "head_before_lab": "3b13853"
+  },
+  "source": {
+    "lab_page": "https://kristenpire.github.io/epita-security-labs/class13/count-the-tries/",
+    "patch": "fix.patch",
+    "scripts": "passwords.txt, guess.py, spray.py (lab files; guess.py got one line for NOTESAPP_HOST)",
+    "evidence": "evidence/before/attack_before.txt, evidence/after/part2_account_counter.txt, evidence/after/part3_ip_counter.txt"
+  },
+  "flaw_5_rate_limit": {
+    "location": ["web/app.py login()"],
+    "before_fix": {
+      "brute_force_admin": {
+        "command": "python guess.py admin passwords.txt",
+        "tries": 147,
+        "seconds": 11.4,
+        "answers": { "200": 146, "302": 1 },
+        "found": "admin / admin123",
+        "note": "admin stores an Argon2id hash, about 77 ms per try"
+      },
+      "password_spraying": {
+        "command": "python spray.py teach123 users.txt",
+        "accounts": 35,
+        "seconds": 0.8,
+        "answers": { "200": 31, "302": 4 },
+        "found": ["prof.hopper", "prof.knuth", "prof.lovelace", "prof.turing"],
+        "teacher_positions_in_list": [22, 23, 24, 25]
+      },
+      "log": {
+        "login_failure_lines": 323,
+        "baseline_before_attack": 177,
+        "login_blocked_lines": 0,
+        "sample": "2026-12-03 08:43:48 login failure username='admin' (146 lines in the same second)"
+      }
+    },
+    "fix": {
+      "design": "Two counters over a 60-second sliding window: MAX_TRIES = 5 per account, MAX_TRIES_IP = 20 per address. Checked before the database query and before check_password; refused tries answer 429 and are logged as 'login blocked' but are not counted again.",
+      "code": ["MAX_TRIES", "MAX_TRIES_IP", "WINDOW", "_tries", "recent_tries()", "login() guard", "login() append"]
+    },
+    "after_fix": {
+      "account_counter_only": {
+        "brute_force": { "answers": { "200": 5, "429": 195 }, "found": null, "seconds": 1.3 },
+        "spraying": { "found": 4, "note": "one try per account never reaches five; admin answered 429 from the previous attack" }
+      },
+      "both_counters": {
+        "spraying": { "answers": { "200": 20, "429": 15 }, "found": 0, "seconds": 0.6 }
+      },
+      "part4": {
+        "restart_web": "counters are in memory, so a restart empties them",
+        "alice_correct": 302,
+        "guess_alice": { "answers": { "200": 5, "429": 195 }, "found": null, "seconds": 1.2 },
+        "alice_correct_while_blocked": 429,
+        "bob_correct": 302,
+        "alice_correct_after_62s": 302,
+        "log": { "login_failure": 25, "login_blocked": 211 }
+      }
+    }
+  },
+  "tests": {
+    "command": "docker compose run --rm --user root -e TEST_DB_HOST=db -e TEST_DB_PORT=5432 -v <repo>:/src -w /src web sh -c 'pip install -q pytest==9.0.3 pytest-cov==7.1.0 && cd /src && COVERAGE_FILE=/tmp/.coverage python -m pytest -q -p no:cacheprovider --cov=... --cov-fail-under=95'",
+    "passed": 122,
+    "failed": 0,
+    "new_tests": ["tests/test_rate_limit.py (7)"],
+    "coverage": { "web/comment_crypto.py": "100%", "web/comment_migration.py": "100%", "web/export_hmac.py": "100%", "web/password_storage.py": "100%" }
+  },
+  "deviations": {
+    "notesapp_host": "Docker publishes 127.0.0.1:8080 only; localhost resolves to ::1 first on this machine and cost about 2 s per connection (first run: 313.6 s for the same 147 tries). guess.py reads NOTESAPP_HOST, and the measured runs used 127.0.0.1.",
+    "csrf": "/login is exempt from the Class 11 CSRF check, so the lab scripts work without a token.",
+    "argon2": "admin and alice store Argon2id hashes from Classes 5 and 7, which is why 147 tries took 11.4 s while 35 plaintext-compared accounts took 0.8 s."
+  },
+  "limits": {
+    "in_memory": "a restart forgets the counters; several workers keep separate counters; nothing is persisted or shared",
+    "remote_addr": "the direct client address; behind the Class 5 nginx overlay all requests would share nginx's address",
+    "not_done": ["exponential backoff", "captcha or second factor at login", "notification to the account owner", "unlock command", "Flask-Limiter"],
+    "side_effect": "Eve can lock a real user out for one minute by spending five wrong tries per minute (lockout denial of service); the short window is the mitigation"
+  }
+}

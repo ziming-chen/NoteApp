@@ -1,0 +1,70 @@
+﻿# Class 13 Part 2 - counter per account (2026-12-03T09:44:12.0083970+01:00)
+## Rebuild with the counter
+ Container noteapp-web-1 Recreate 
+ Container noteapp-web-1 Recreated 
+ Container noteapp-db-1 Waiting 
+ Container noteapp-db-1 Healthy 
+ Container noteapp-web-1 Starting 
+ Container noteapp-web-1 Started 
+login page reachable: True
+
+## Attack 1 again - the same 200 passwords against admin
+try 192  database        -> 429
+try 193  server          -> 429
+try 194  network         -> 429
+try 195  security        -> 429
+try 196  hacker          -> 429
+try 197  michael1        -> 429
+try 198  superman1       -> 429
+try 199  qwerty12        -> 429
+try 200  1qazxsw2        -> 429
+
+200 tries in 1.3 seconds. Answers: {200: 5, 429: 195}
+Not found.
+WALL CLOCK: 1.54 s
+
+## Attack 2 again - the same password on every account
+try   1  admin           -> 429
+try   2  alice           -> 200
+try   3  bob             -> 200
+try   4  carol           -> 200
+try   5  dave            -> 200
+try   6  emma            -> 200
+try   7  eve             -> 200
+try   8  frank           -> 200
+try   9  grace           -> 200
+try  10  heidi           -> 200
+try  11  ivan            -> 200
+try  12  judy            -> 200
+try  13  liam            -> 200
+try  14  lucas           -> 200
+try  15  mallory         -> 200
+try  16  mia             -> 200
+try  17  niaj            -> 200
+try  18  noah            -> 200
+try  19  nora            -> 200
+try  20  olivia          -> 200
+try  21  peggy           -> 200
+try  22  prof.hopper     -> 302
+try  23  prof.knuth      -> 302
+try  24  prof.lovelace   -> 302
+try  25  prof.turing     -> 302
+try  26  quentin         -> 200
+try  27  rupert          -> 200
+try  28  sybil           -> 200
+try  29  trent           -> 200
+try  30  ursula          -> 200
+try  31  victor          -> 200
+try  32  wendy           -> 200
+try  33  xavier          -> 200
+try  34  yvonne          -> 200
+try  35  zack            -> 200
+
+35 accounts, one try each, in 0.8 seconds. Answers: {429: 1, 200: 30, 302: 4}
+FOUND: 4 accounts open with 'teach123': ['prof.hopper', 'prof.knuth', 'prof.lovelace', 'prof.turing']
+WALL CLOCK: 1.05 s
+
+## What the app wrote this time
+'login blocked' lines now: 0
+
+DONE 2026-12-03T09:44:28.7820893+01:00

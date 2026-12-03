@@ -1,0 +1,81 @@
+﻿# Class 13 Part 3 and Part 4 - counter per address, and the price (2026-12-03T09:45:04.0119244+01:00)
+## Rebuild with both counters
+ Container noteapp-web-1 Recreated 
+ Container noteapp-db-1 Waiting 
+ Container noteapp-db-1 Healthy 
+ Container noteapp-web-1 Starting 
+ Container noteapp-web-1 Started 
+login page reachable: True
+
+## Part 3 checkpoint - the same spraying attack
+try   1  admin           -> 200
+try   2  alice           -> 200
+try   3  bob             -> 200
+try   4  carol           -> 200
+try   5  dave            -> 200
+try   6  emma            -> 200
+try   7  eve             -> 200
+try   8  frank           -> 200
+try   9  grace           -> 200
+try  10  heidi           -> 200
+try  11  ivan            -> 200
+try  12  judy            -> 200
+try  13  liam            -> 200
+try  14  lucas           -> 200
+try  15  mallory         -> 200
+try  16  mia             -> 200
+try  17  niaj            -> 200
+try  18  noah            -> 200
+try  19  nora            -> 200
+try  20  olivia          -> 200
+try  21  peggy           -> 429
+try  22  prof.hopper     -> 429
+try  23  prof.knuth      -> 429
+try  24  prof.lovelace   -> 429
+try  25  prof.turing     -> 429
+try  26  quentin         -> 429
+try  27  rupert          -> 429
+try  28  sybil           -> 429
+try  29  trent           -> 429
+try  30  ursula          -> 429
+try  31  victor          -> 429
+try  32  wendy           -> 429
+try  33  xavier          -> 429
+try  34  yvonne          -> 429
+try  35  zack            -> 429
+
+35 accounts, one try each, in 0.6 seconds. Answers: {200: 20, 429: 15}
+FOUND: 0 accounts open with 'teach123': []
+WALL CLOCK: 0.86 s
+
+## Part 4a - empty the counters: a restart forgets them
+ Container noteapp-web-1 Restarting 
+ Container noteapp-web-1 Started 
+login page reachable after restart: True
+
+## Part 4b - a real login still works
+alice / alicepw -> 302 (expect 302)
+
+## Part 4c - the price: Eve guesses alice's password, then alice comes with the right one
+try 198  superman1       -> 429
+try 199  qwerty12        -> 429
+try 200  1qazxsw2        -> 429
+
+200 tries in 1.2 seconds. Answers: {200: 5, 429: 195}
+Not found.
+WALL CLOCK: 1.4 s
+
+alice / alicepw (right password, from the same address) -> 429 (expect 429)
+bob / bobpw -> 302 (expect 302, a different account is untouched)
+
+## What the app wrote
+login failure lines: 25
+login blocked lines: 211
+2026-12-03 08:45:22 login blocked username='alice'
+2026-12-03 08:45:22 login blocked username='alice'
+2026-12-03 08:45:22 login blocked username='alice'
+
+## Wait one minute, then ask again with the right password
+alice / alicepw after the window -> 302 (expect 302)
+
+DONE 2026-12-03T09:46:27.8565659+01:00

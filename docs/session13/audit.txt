@@ -1,0 +1,30 @@
+RATE LIMIT - NotesApp flaw #5 closed
+
+  Attack 1:  admin password found after 147 tries, in 11.4 seconds   (admin123)
+  Attack 2:  4 accounts opened with the one password "teach123"
+             (prof.hopper, prof.knuth, prof.lovelace, prof.turing) - 35 accounts, 0.8 s
+  Fix 1:     counter per account   -> guess.py answers: 200 x 5 , 429 x 195   (Not found)
+  Fix 2:     counter per address   -> spray.py: FOUND 0 accounts  ({200: 20, 429: 15})
+  Proof:     real alice login                 -> 302  (expect 302)
+             alice, right password, blocked   -> 429  (expect 429)
+             bob, right password              -> 302  (another account is untouched)
+             alice, right password, +62 s     -> 302  (the lock opens by itself)
+  The price: Eve can still keep alice out of her own account, one minute at a time, for
+             as long as she can spend five wrong tries a minute.
+
+  Detail: the counter keeps, per key, the timestamps of the wrong tries inside a 60-second
+          sliding window (MAX_TRIES=5 per account, MAX_TRIES_IP=20 per address). It is
+          checked BEFORE the database query and BEFORE check_password, so a refused try
+          costs no Argon2 time: 200 guesses finish in 1.3 s, 195 of them never looked at.
+          The teachers sit at positions 22-25 of the 35-account list, past the twentieth
+          door, which is why the spraying attack stops before reaching them.
+  Log:    before the fix the app wrote 146 "login failure username='admin'" lines in the
+          same second and did nothing. After the fix the same container logs 25
+          "login failure" and 211 "login blocked" lines - the attack is now visible.
+  Tests:  122 passed (7 new in tests/test_rate_limit.py); four security modules at 100%.
+  Data:   no database change; only the login path changed.
+  Limits: the counters are in process memory - a restart empties them, several workers
+          would each keep their own, nothing is shared or persisted. remote_addr is the
+          direct client: behind the Class 5 nginx overlay every request would share one
+          bucket. No exponential backoff, no captcha, no notification, no unlock command.
+  Commit: see README (the fix commit and the docs commit are listed there)
