@@ -76,6 +76,9 @@ def web_app(database, tmp_path, monkeypatch):
     jwt_secret = secrets.token_urlsafe(32)
     monkeypatch.setenv("JWT_SECRET", jwt_secret)
     module = importlib.import_module("app")
+    # The login counter lives in the process memory (class 13); every test starts
+    # with an empty notebook, so one test's wrong tries cannot block the next one.
+    module._tries.clear()
     from comment_crypto import CommentCipher
     from export_hmac import ExportAuthenticator
 
